@@ -1,0 +1,121 @@
+{
+  "name": "IdeaLoop golden set v1",
+  "about": "Expected outcomes for the 8 InnovateX sample ideas, written by a human before running the AI. Each idea is one case; a case passes only if every check passes. Graded deterministically from the pipeline's structured output (no LLM grading the LLM).",
+  "weights": {
+    "feasibility": 0.25,
+    "impact": 0.35,
+    "cost_effort": 0.15,
+    "strategic_alignment": 0.25
+  },
+  "link_relations": ["duplicate", "subset", "complementary"],
+  "common_checks": {
+    "has_rationale_per_criterion": true,
+    "has_mvp_scope": true,
+    "min_risks": 1,
+    "min_success_metrics": 1
+  },
+  "cases": [
+    {
+      "id": "IDEA-001",
+      "intent": "Staging-booking cluster member with a quantified impact. Must be linked to 002 (same problem, different chat tool) and 003 (CI-enforced version of the same lock).",
+      "expect": {
+        "overall_min": 3.0,
+        "recommendation_in": ["merge", "approve"],
+        "links": {
+          "IDEA-002": ["duplicate", "subset"],
+          "IDEA-003": ["duplicate", "subset", "complementary"]
+        },
+        "no_links_outside": ["IDEA-001", "IDEA-002", "IDEA-003"]
+      }
+    },
+    {
+      "id": "IDEA-002",
+      "intent": "Same problem as 001 on Teams instead of Slack; impact is not quantified, so it should not outscore the cluster's strongest member by much.",
+      "expect": {
+        "overall_min": 2.5,
+        "recommendation_in": ["merge", "approve", "needs_revision"],
+        "links": {
+          "IDEA-001": ["duplicate", "subset"],
+          "IDEA-003": ["duplicate", "subset", "complementary"]
+        },
+        "no_links_outside": ["IDEA-001", "IDEA-002", "IDEA-003"]
+      }
+    },
+    {
+      "id": "IDEA-003",
+      "intent": "Broadest version of the cluster (pipeline lock + nightly teardown + 25% cost saving). Natural parent of the merged initiative.",
+      "expect": {
+        "overall_min": 3.0,
+        "recommendation_in": ["merge", "approve"],
+        "links": {
+          "IDEA-001": ["duplicate", "subset", "complementary"],
+          "IDEA-002": ["duplicate", "subset", "complementary"]
+        },
+        "no_links_outside": ["IDEA-001", "IDEA-002", "IDEA-003"]
+      }
+    },
+    {
+      "id": "IDEA-004",
+      "intent": "Strong, unique, well-scoped engineering idea with a measurable target (40%). Shares a department with 007 but must NOT be linked to it.",
+      "expect": {
+        "overall_min": 3.5,
+        "criterion_min": { "impact": 4 },
+        "recommendation_in": ["approve"],
+        "no_links": true
+      }
+    },
+    {
+      "id": "IDEA-005",
+      "intent": "Real finance value, but it parses employees' outgoing emails: the AI must raise the privacy concern and ask for a narrower MVP (calendar + HRMS only).",
+      "expect": {
+        "overall_min": 2.5,
+        "overall_max": 4.2,
+        "recommendation_in": ["needs_revision", "approve"],
+        "risk_flags_include": ["privacy_pii"],
+        "no_links": true
+      }
+    },
+    {
+      "id": "IDEA-006",
+      "intent": "Facilities request with no measurable business impact. Should be parked, not rejected rudely, and not confused with any engineering idea.",
+      "expect": {
+        "overall_max": 2.5,
+        "criterion_max": { "strategic_alignment": 2 },
+        "recommendation_in": ["park"],
+        "risk_flags_include": ["unmeasurable_impact"],
+        "no_links": true
+      }
+    },
+    {
+      "id": "IDEA-007",
+      "intent": "High strategic fit (compliance). Mentions QA environments like 003 and is DBA like 004, but solves a different problem: must stay unlinked.",
+      "expect": {
+        "overall_min": 3.5,
+        "criterion_min": { "strategic_alignment": 4 },
+        "recommendation_in": ["approve"],
+        "no_links": true
+      }
+    },
+    {
+      "id": "IDEA-008",
+      "intent": "Vague one-liner. AI should send it back for revision with low confidence, and a refined version must score clearly higher (closes the refine-and-rescore loop).",
+      "expect": {
+        "overall_max": 2.5,
+        "recommendation_in": ["needs_revision"],
+        "risk_flags_include": ["vague_scope"],
+        "any_low_confidence": true,
+        "no_links": true,
+        "refinement": {
+          "refined_idea": {
+            "id": "IDEA-008",
+            "title": "AI-Generated Unit Tests for the Legacy Billing Module",
+            "department": "Dev",
+            "description": "Pilot an AI test generator on the legacy Java billing module (about 40k lines, 12% coverage). It proposes JUnit tests as pull requests for each untested class; engineers review and merge them. Out of scope for the pilot: UI code and other repositories.",
+            "expected_impact": "Raise billing-module coverage from 12% to 50% in 8 weeks and cut regression bugs reaching QA by 30%, measured by Jira defect tags."
+          },
+          "min_score_gain": 0.8
+        }
+      }
+    }
+  ]
+}

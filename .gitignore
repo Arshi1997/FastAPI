@@ -25,3 +25,5 @@ frontend/dist/
 .idea/
 .DS_Store
 Thumbs.db
+# IdeaLoop eval outputs
+idealoop/evals/out/
