@@ -1,5 +1,4 @@
 from fastapi import Depends, FastAPI
-from fastapi.middleware.cors import CORSMiddleware
 import uvicorn
 import os
 from users import user
@@ -7,20 +6,12 @@ import database_models
 from sqlalchemy.orm import Session
 from database import SessionLocal, engine
 from dotenv import load_dotenv
-load_dotenv()                      # reads ANTHROPIC_API_KEY from .env in the project root
+load_dotenv()                      # reads DATABASE_URL and ANTHROPIC_API_KEY from .env
 
 from pydantic import BaseModel
 from agent_loop import run_agent
 
 app = FastAPI()
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
 
 database_models.Base.metadata.create_all(bind=engine)
 
@@ -43,16 +34,13 @@ def get_db():
 
 def init_db():
     db = SessionLocal()
-
-    count = db.query(database_models.User).count()
-
-    if count == 0:
-        for user_obj in users:
-            db.add(database_models.User(**user_obj.model_dump()))
-
-        db.commit()
-
-    db.close()
+    try:
+        if db.query(database_models.User).count() == 0:
+            for user_obj in users:
+                db.add(database_models.User(**user_obj.model_dump()))
+            db.commit()
+    finally:
+        db.close()
 
 init_db()
 
@@ -64,23 +52,15 @@ def read_root(db: Session = Depends(get_db)):
 def read_users(db: Session = Depends(get_db)):
     #db connection and query logic here
     users = db.query(database_models.User).all()
-    db.close()
     return {"message": "Here are the users!", "users": users}
 
 @app.get("/api/stats")
 def read_stats(db: Session = Depends(get_db)):
     return {"message": "Here are the statistics!"}
 
-@app.get("/api/users")
-def read_users(db: Session = Depends(get_db)):
-    users = db.query(database_models.User).all()
-    db.close()
-    return {"message": "Here are the users!", "users": users}
-
 @app.get("/api/users/{user_id}")
 def read_user(user_id: int, db: Session = Depends(get_db)):
     user = db.query(database_models.User).filter(database_models.User.id == user_id).first()
-    db.close()
     if not user:
         return {"message": "User not found"}
     return {"message": f"Here is the user with ID: {user_id}", "user": user}
@@ -89,30 +69,25 @@ def read_user(user_id: int, db: Session = Depends(get_db)):
 def create_user(new_user: user, db: Session = Depends(get_db)):
     db.add(database_models.User(**new_user.model_dump()))
     db.commit()
-    db.close()
     return {"message": "User created successfully", "user": new_user}
 
 @app.put("/api/users/{user_id}")
 def update_user(user_id: int, updated_user: user, db: Session = Depends(get_db)):
     user = db.query(database_models.User).filter(database_models.User.id == user_id).first()
     if not user:
-        db.close()
         return {"message": "User not found"}
     for key, value in updated_user.model_dump().items():
         setattr(user, key, value)
     db.commit()
-    db.close()
     return {"message": "User updated successfully", "user": user}
 
 @app.delete("/api/users/{user_id}")
 def delete_user(user_id: int, db: Session = Depends(get_db)):
     user = db.query(database_models.User).filter(database_models.User.id == user_id).first()
     if not user:
-        db.close()
         return {"message": "User not found"}
     db.delete(user)
     db.commit()
-    db.close()
     return {"message": "User deleted successfully"}
 
 class ChatRequest(BaseModel):
@@ -122,12 +97,17 @@ class ChatRequest(BaseModel):
 def chat_agent(req: ChatRequest):
     return {"reply": run_agent(req.message)}
 
+# IdeaLoop AI: REST API under /api/idealoop, playbooks in idealoop/playbooks/
+from idealoop.api import router as idealoop_router
+from idealoop.agent import copilot as idealoop_agent
+app.include_router(idealoop_router)
+
 # Stage 3+: AgentOS wraps your app. Must come after all routes, before __main__.
 from agno.os import AgentOS
 from agents import ops_agent, docs_agent          # changed - using 2 agents now
 
 agent_os = AgentOS(
-    agents=[ops_agent, docs_agent],               # changed - using 2 agents now
+    agents=[ops_agent, docs_agent, idealoop_agent],
     base_app=app,
     on_route_conflict="preserve_base_app",
     tracing=True,

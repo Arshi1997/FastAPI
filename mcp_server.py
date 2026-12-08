@@ -1,8 +1,8 @@
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer   # mcp 2.x (FastMCP was renamed)
 from database import SessionLocal
 import database_models
 
-mcp = FastMCP("users-tools", port=9000)
+mcp = MCPServer("users-tools")
 
 def _row(u) -> dict:
     return {"id": u.id, "name": u.name, "age": u.age, "std": u.std, "gender": u.gender, "email": u.email}
@@ -30,4 +30,4 @@ def get_user_by_id(user_id: int) -> dict:
         db.close()
 
 if __name__ == "__main__":
-    mcp.run(transport="streamable-http")   # serves at http://localhost:9000/mcp
+    mcp.run(transport="streamable-http", host="127.0.0.1", port=9000)   # http://localhost:9000/mcp

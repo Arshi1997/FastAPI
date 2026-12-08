@@ -4,9 +4,8 @@ __pycache__/
 *.pyc
 .pytest_cache/
 
-# Secrets (keep .env.example, ignore the real files)
+# Secrets (keep .env.example, ignore the real file)
 .env
-frontend/.env
 *.pem
 
 # Agno session store (generated at runtime)
@@ -15,15 +14,13 @@ agno.db-journal
 agno.db-wal
 agno.db-shm
 
-# Frontend
-frontend/node_modules/
-frontend/dist/
-
 # Logs and editor/OS files
 *.log
 .vscode/
 .idea/
 .DS_Store
 Thumbs.db
+
 # IdeaLoop eval outputs
 idealoop/evals/out/
+idealoop/idealoop.db

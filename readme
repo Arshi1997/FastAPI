@@ -22,9 +22,9 @@ The same agent is built twice on purpose:
 | MCP server | `mcp_server.py` | 9000 | Read-only tools over the users table |
 | Microsoft Learn MCP | `https://learn.microsoft.com/api/mcp` | remote | Public docs search server used by `docs-agent` |
 | LLM | Ollama (`llama3.1:8b`) | 11434 | The model |
-| App database | Postgres + SQLAlchemy + Alembic | 5432 | Users table |
+| App database | Postgres + SQLAlchemy | 5432 | Users table (URL from `DATABASE_URL` in `.env`) |
 | Agent session store | `agno.db` (SQLite) | file | Agno sessions and traces |
-| Frontend | `frontend/` (Vite + React + TS) | 5173 | Not yet wired to the agent |
+| IdeaLoop AI | `idealoop/` | (in app) | Innovation platform: one agent, one playbook per function. API at `/api/idealoop`, `idealoop-agent` in AgentOS. See `idealoop/README.md` |
 
 ---
 
@@ -110,12 +110,12 @@ fastAPI/
 ├── database.py             SQLAlchemy engine + SessionLocal
 ├── database_models.py      ORM models (User)
 ├── users.py                Pydantic model for user
-├── alembic.ini
-├── migration/              Alembic env + versions/
-├── agno.db                 Agno session store (generated; do not commit)
+├── requirement.txt         pinned dependencies
+├── .env.example            template for .env (DATABASE_URL, ANTHROPIC_API_KEY)
 ├── .env                    backend secrets (do not commit)
+├── agno.db                 Agno session store (generated; do not commit)
 ├── venv/                   virtual environment (do not commit)
-└── frontend/               Vite + React + TypeScript app
+└── idealoop/               IdeaLoop AI (playbooks, agent, API, evals) - see idealoop/README.md
 ```
 
 ---
@@ -131,23 +131,15 @@ fastAPI/
 ```powershell
 python -m venv venv
 .\venv\Scripts\Activate.ps1        # prompt must show (venv)
-pip install -U "fastapi[standard]" "agno[os]" mcp openai ollama python-dotenv sqlalchemy psycopg2-binary alembic
+pip install -r requirement.txt
 ```
 
 If PowerShell blocks the activation script: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
 
-### Database migrations
+### Database
 
-```powershell
-alembic current
-alembic upgrade head
-```
-
-Notes:
-- The `user` table is created by `create_all()` in `main.py`, not by Alembic.
-- The migration history contains one migration that adds the nullable `email` column to `user`.
-- New columns on existing tables need an Alembic migration. `create_all()` never alters existing tables.
-- If `alembic upgrade head` fails with `DuplicateColumn`, a duplicate "add email" migration exists. Keep only one.
+Copy `.env.example` to `.env` and set `DATABASE_URL`. The `user` table is created by `create_all()` in `main.py`.
+`create_all()` never alters existing tables: if you add a column to a model, add it to the table yourself (or drop and recreate the table on this dummy data).
 
 ### Local model
 
@@ -158,7 +150,7 @@ ollama ps          # shows loaded models and CPU/GPU split
 
 ### Environment file
 
-No API key is needed for the local-model setup. If you later use a hosted provider, put its key in the **backend** `.env` in the project root, never in `frontend/.env` (anything with a `VITE_` prefix is bundled into the browser).
+No API key is needed for the local-model setup. If you later use a hosted provider, put its key in the `.env` in the project root. IdeaLoop uses Claude by default: run `ant auth login` or set `ANTHROPIC_API_KEY` in `.env`.
 
 ---
 
@@ -218,7 +210,7 @@ from agno.os import AgentOS
 from agents import ops_agent, docs_agent
 
 agent_os = AgentOS(
-    agents=[ops_agent, docs_agent],
+    agents=[ops_agent, docs_agent, idealoop_agent],   # idealoop_agent from idealoop/agent.py
     base_app=app,
     on_route_conflict="preserve_base_app",   # keep our own GET /
     tracing=True,
@@ -367,7 +359,7 @@ def chat_agent(req: ChatRequest):
 
 | Group | Examples | Use |
 |---|---|---|
-| Agents | `GET /agents`, `POST /agents/{agent_id}/runs` | List agents, run one. The runs endpoint is what a React frontend would call |
+| Agents | `GET /agents`, `POST /agents/{agent_id}/runs` | List agents, run one. The runs endpoint is what a frontend would call |
 | Sessions | `/sessions...` | Stored conversations |
 | Traces | `/traces...` | Recorded steps of each run: model calls, tool calls, timing |
 | Metrics, Health, Core | `/metrics`, `/health`, `/info`, `/config` | Usage, liveness, loaded config |
@@ -421,7 +413,7 @@ Experiment B: run the users question 5 times at 0.0 and 5 times at 1.2 through `
 3. Read-only Kubernetes tools (get, describe, events).
 4. Runbook search (retrieval over your own documents).
 5. Write an MCP client by hand with the `mcp` Python library (connect, list tools, call one) to see what `MCPTools` does.
-6. Wire the React frontend to `POST /agents/{agent_id}/runs` with `stream=true`.
+6. Build a frontend that calls `POST /agents/{agent_id}/runs` with `stream=true`.
 
 ---
 
@@ -464,9 +456,8 @@ Experiment B: run the users question 5 times at 0.0 and 5 times at 1.2 through `
 |---|---|---|
 | `fastapi` command fails or uses `C:\Python313\Scripts` | venv not active, global Python used | `.\venv\Scripts\Activate.ps1`; or `python -m uvicorn main:app --port 8000` |
 | `No module named 'openai'` (or any package) | Installed outside the venv | Activate venv, `pip install` again |
-| `column user.email does not exist` | Model has a column the table lacks | Add an Alembic migration, `alembic upgrade head` |
-| Alembic `DuplicateColumn` | Two migrations add the same column | Keep one; verify with `findstr /n "email" migration\versions\*.py` |
-| Alembic `Target database is not up to date` | Version table out of sync with files | `alembic current`, `alembic heads`, `alembic history --verbose`; only `stamp` once you confirm the revision matches the real schema |
+| `column user.email does not exist` | Model has a column the table lacks | `ALTER TABLE "user" ADD COLUMN email VARCHAR;` (`create_all()` does not alter tables) |
+| `DATABASE_URL is not set` | No `.env` | Copy `.env.example` to `.env` and fill it in |
 | `Failed to connect to <MCPTools ...> All connection attempts failed` | MCP server not running on 9000 | Start `python .\mcp_server.py` first |
 | `Errno 10048` bind error on 8000 | Old server still holds the port | `netstat -ano \| findstr :8000`, check with `tasklist /FI "PID eq <pid>"`, `taskkill /PID <pid> /F` |
 | Endless "WatchFiles detected changes ... venv ... Reloading" | Reloader watches `venv\`; OneDrive or `pip install` touches files | Run without `--reload`; pause OneDrive sync; best: move project out of OneDrive |
@@ -481,11 +472,11 @@ Experiment B: run the users question 5 times at 0.0 and 5 times at 1.2 through `
 ## 12. Security notes
 
 - The AgentOS routes have **no authentication** here, including delete endpoints for sessions, memories and knowledge, and filesystem routes. Keep the server bound to `127.0.0.1` (the default for the commands above).
-- The `if __name__ == "__main__"` block in `main.py` binds `0.0.0.0` (all interfaces). Change it to `127.0.0.1` while this is a local project.
+- The `if __name__ == "__main__"` block in `main.py` binds `127.0.0.1`. Keep it that way while this is a local project.
 - Tools are read-only on purpose. Do not give an agent write or delete tools until you understand how it selects them.
 - Treat tool output as untrusted input (prompt injection through the data path).
 - Queries to a remote MCP server (Microsoft Learn) leave the machine. Do not include internal or customer data in them.
-- Keep secrets in the backend `.env`. Add `.env`, `agno.db`, `venv/` and `__pycache__/` to `.gitignore`.
+- Keep secrets in `.env` (git-ignored). `database.py` reads `DATABASE_URL` from it; never hardcode credentials.
 
 ---
 
@@ -494,6 +485,6 @@ Experiment B: run the users question 5 times at 0.0 and 5 times at 1.2 through `
 - Local, dummy data, single user, no authentication.
 - Two read-only tools over one table; no multi-step planning, no evaluation, no tests.
 - CPU-bound local model: slow, and small models are unreliable at arithmetic and tool arguments. Verify answers.
-- The React frontend is not yet connected to the agent.
+- No frontend yet; use `/docs` and the AgentOS UI.
 - Nothing is containerized.
 - The project sits in a OneDrive-synced folder, which interferes with the venv and auto-reload.

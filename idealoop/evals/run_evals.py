@@ -1,6 +1,6 @@
 """IdeaLoop eval harness: run the AI pipeline on the 8 sample ideas and grade it against eval_set.json.
 
-    python idealoop/evals/run_evals.py                       # live run with the reference Claude pipeline
+    python idealoop/evals/run_evals.py                       # live run with the IdeaLoop playbook agent
     python idealoop/evals/run_evals.py --repeat 3            # 3 runs; a case counts only if it passes every run
     python idealoop/evals/run_evals.py --pipeline my_pkg.ai  # your own module with evaluate() + find_overlaps()
     python idealoop/evals/run_evals.py --replay idealoop/evals/out/results.json   # re-grade saved outputs, no API calls
@@ -201,7 +201,7 @@ weights {html.escape(json.dumps(meta['weights']))} &middot; graded by determinis
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--pipeline", default="reference_pipeline", help="module exposing evaluate() and find_overlaps()")
+    ap.add_argument("--pipeline", default="agent_pipeline", help="module exposing evaluate() and find_overlaps()")
     ap.add_argument("--repeat", type=int, default=1)
     ap.add_argument("--workers", type=int, default=6)
     ap.add_argument("--replay", type=Path, help="re-grade a saved results.json without calling the model")
